@@ -1,0 +1,49 @@
+server:
+  host: "127.0.0.1"
+  port: 8000
+  log_level: "INFO"
+
+compiler:
+  max_prompt_chars: 12000
+  max_history_messages: 12
+  max_tool_output_chars: 2000
+
+router:
+  max_attempts_per_request: 6
+  default_cooldown_seconds: 300
+  captcha_cooldown_seconds: 600
+
+providers:
+  - name: "duckduckgo"
+    type: "duckduckgo"
+    tier: 1
+    enabled: true
+    timeout_seconds: 20
+    cooldown_seconds: 300
+    endpoint_url: "https://duckduckgo.com/duckchat/v1/chat"
+    status_url: "https://duckduckgo.com/duckchat/v1/status"
+    model_hint: "gpt-4o-mini"
+
+  - name: "brave"
+    type: "brave"
+    tier: 1
+    enabled: true
+    timeout_seconds: 20
+    cooldown_seconds: 300
+    endpoint_url: "https://search.brave.com/ask"
+
+  - name: "bing_copilot"
+    type: "bing_copilot"
+    tier: 2
+    enabled: true
+    timeout_seconds: 35
+    cooldown_seconds: 600
+    endpoint_url: "https://copilot.microsoft.com/"
+
+  - name: "google_ai"
+    type: "google_ai"
+    tier: 2
+    enabled: true
+    timeout_seconds: 35
+    cooldown_seconds: 600
+    endpoint_url: "https://www.google.com/search?udm=50"

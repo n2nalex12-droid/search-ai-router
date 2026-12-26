@@ -1,0 +1,104 @@
+server:
+  host: "127.0.0.1"
+  port: 8000
+  log_level: "INFO"
+
+compiler:
+  max_prompt_chars: 12000
+  max_history_messages: 12
+  max_tool_output_chars: 2000
+
+router:
+  max_attempts_per_request: 6
+  default_cooldown_seconds: 300
+  captcha_cooldown_seconds: 600
+
+browser_pool:
+  headless: true
+  max_concurrent_pages: 2
+  idle_shutdown_seconds: 180
+  navigation_timeout_ms: 20000
+  response_timeout_ms: 30000
+  user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+  locale: "en-US"
+  viewport_width: 1280
+  viewport_height: 800
+
+providers:
+  - name: "duckduckgo"
+    type: "duckduckgo"
+    tier: 1
+    enabled: true
+    timeout_seconds: 20.0
+    cooldown_seconds: 300
+    endpoint_url: "https://duckduckgo.com/duckchat/v1/chat"
+    status_url: "https://duckduckgo.com/duckchat/v1/status"
+    model_hint: "gpt-4o-mini"
+    headers:
+      Origin: "https://duckduckgo.com"
+      Referer: "https://duckduckgo.com/"
+      User-Agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+    captcha_indicators:
+      - "captcha"
+      - "verify you are human"
+      - "unusual traffic"
+      - "cf-challenge"
+      - "ERR_BN_LIMIT"
+      - "anomaly-modal"
+
+  - name: "brave"
+    type: "brave"
+    tier: 1
+    enabled: true
+    timeout_seconds: 20.0
+    cooldown_seconds: 300
+    endpoint_url: "https://search.brave.com/ask"
+    headers:
+      Referer: "https://search.brave.com/"
+      User-Agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+    captcha_indicators:
+      - "captcha"
+      - "verify you are human"
+      - "unusual traffic"
+      - "cf-challenge"
+      - "pow-challenge"
+      - "rate limit"
+
+  - name: "bing_copilot"
+    type: "bing_copilot"
+    tier: 2
+    enabled: true
+    timeout_seconds: 35.0
+    cooldown_seconds: 600
+    endpoint_url: "https://copilot.microsoft.com/"
+    selectors:
+      input_box: "textarea#userInput, textarea[placeholder*='Message'], div[contenteditable='true']"
+      submit_button: "button[type='submit'], button[aria-label*='Submit'], button[aria-label*='Send']"
+      response_container: "div[data-content='ai-message'], cib-message-group[source='bot'], .ac-textBlock"
+      captcha_indicators:
+        - "captcha"
+        - "verify you are human"
+        - "unusual traffic"
+        - "cf-challenge"
+        - "sign in to continue"
+        - "challenge-platform"
+
+  - name: "google_ai"
+    type: "google_ai"
+    tier: 2
+    enabled: true
+    timeout_seconds: 35.0
+    cooldown_seconds: 600
+    endpoint_url: "https://www.google.com/search?udm=50"
+    selectors:
+      input_box: "textarea[name='q'], textarea[aria-label*='Ask'], div[contenteditable='true']"
+      submit_button: "button[type='submit'], button[aria-label*='Search'], button[aria-label*='Send']"
+      response_container: "div[data-attrid='ai_overview'], div.WaaZC, div[data-subtree='aim'], div#search"
+      captcha_indicators:
+        - "captcha"
+        - "verify you are human"
+        - "unusual traffic"
+        - "cf-challenge"
+        - "our systems have detected unusual traffic"
+        - "recaptcha"
+        - "/sorry/index"
