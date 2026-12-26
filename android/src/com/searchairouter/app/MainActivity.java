@@ -48,8 +48,14 @@ public class MainActivity extends Activity {
     private TextView healthText;
     private TextView logText;
     private TextView testOutput;
+    private TextView providerMeta;
     private EditText promptInput;
     private Button toggleBtn;
+    private Button rawToggleBtn;
+    private LinearLayout chatContainer;
+    private String lastRawJson = "";
+    private String lastCleanAnswer = "";
+    private boolean showRawJson = false;
 
     private final Runnable refreshTask = new Runnable() {
         @Override
@@ -183,35 +189,110 @@ public class MainActivity extends Activity {
         healthCard.addView(healthText);
         root.addView(healthCard, cardParams());
 
-        // Quick Test Card
+        // Chat Assistant Card (Clean Readable Output)
         LinearLayout testCard = makeCard();
-        testCard.addView(makeSectionTitle("Quick Test (/v1/chat/completions)"));
+        LinearLayout chatHeader = new LinearLayout(this);
+        chatHeader.setOrientation(LinearLayout.HORIZONTAL);
+        chatHeader.setGravity(Gravity.CENTER_VERTICAL);
+        chatHeader.addView(makeSectionTitle("Chat (Readable Output)"),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        rawToggleBtn = makeButton("Raw JSON", Color.parseColor("#334155"), TEXT_PRIMARY);
+        rawToggleBtn.setTextSize(11);
+        rawToggleBtn.setOnClickListener(v -> {
+            showRawJson = !showRawJson;
+            rawToggleBtn.setText(showRawJson ? "Clean Text" : "Raw JSON");
+            if (!lastRawJson.isEmpty()) {
+                testOutput.setTypeface(showRawJson ? Typeface.MONOSPACE : Typeface.DEFAULT);
+                testOutput.setText(showRawJson ? lastRawJson : lastCleanAnswer);
+                testOutput.setTextColor(TEXT_PRIMARY);
+            }
+        });
+        chatHeader.addView(rawToggleBtn);
+
+        Button clearBtn = makeButton("Clear", Color.parseColor("#334155"), TEXT_PRIMARY);
+        clearBtn.setTextSize(11);
+        LinearLayout.LayoutParams clearLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clearLp.leftMargin = dp(6);
+        clearBtn.setOnClickListener(v -> {
+            chatContainer.removeAllViews();
+            lastRawJson = "";
+            lastCleanAnswer = "";
+            providerMeta.setText("");
+            testOutput.setText("Ask anything below to start chatting.");
+            testOutput.setTextColor(TEXT_MUTED);
+        });
+        chatHeader.addView(clearBtn, clearLp);
+        testCard.addView(chatHeader);
+
+        chatContainer = new LinearLayout(this);
+        chatContainer.setOrientation(LinearLayout.VERTICAL);
+        chatContainer.setPadding(0, dp(8), 0, dp(4));
+        testCard.addView(chatContainer);
+
+        providerMeta = new TextView(this);
+        providerMeta.setTextColor(ACCENT);
+        providerMeta.setTextSize(11);
+        providerMeta.setPadding(0, dp(4), 0, dp(2));
+        testCard.addView(providerMeta);
+
+        testOutput = new TextView(this);
+        testOutput.setTextColor(TEXT_MUTED);
+        testOutput.setTextSize(14);
+        testOutput.setLineSpacing(dp(2), 1.15f);
+        testOutput.setPadding(0, dp(2), 0, dp(8));
+        testOutput.setText("Ask anything below to start chatting.");
+        testOutput.setTextIsSelectable(true);
+        testCard.addView(testOutput);
+
         promptInput = new EditText(this);
-        promptInput.setHint("Ask a question through the local router...");
+        promptInput.setHint("Type your question (e.g. Explain REST API)...");
         promptInput.setTextColor(TEXT_PRIMARY);
         promptInput.setHintTextColor(TEXT_MUTED);
         promptInput.setBackgroundColor(Color.parseColor("#0F172A"));
-        promptInput.setPadding(dp(10), dp(10), dp(10), dp(10));
+        promptInput.setPadding(dp(12), dp(10), dp(12), dp(10));
         LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        inputLp.topMargin = dp(8);
+        inputLp.topMargin = dp(6);
         testCard.addView(promptInput, inputLp);
 
-        Button sendBtn = makeButton("Send Test Prompt", ACCENT, Color.parseColor("#0F172A"));
+        Button sendBtn = makeButton("Send", ACCENT, Color.parseColor("#0F172A"));
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         btnLp.topMargin = dp(8);
         sendBtn.setOnClickListener(v -> runTestQuery());
         testCard.addView(sendBtn, btnLp);
-
-        testOutput = new TextView(this);
-        testOutput.setTextColor(TEXT_MUTED);
-        testOutput.setTypeface(Typeface.MONOSPACE);
-        testOutput.setTextSize(12);
-        testOutput.setPadding(0, dp(10), 0, 0);
-        testOutput.setText("Response will appear here.");
-        testCard.addView(testOutput);
         root.addView(testCard, cardParams());
+
+        // How to Connect Any Agent App Card
+        LinearLayout agentCard = makeCard();
+        agentCard.addView(makeSectionTitle("Connect Any OpenAI-Compatible Agent"));
+        TextView guideText = new TextView(this);
+        guideText.setTextColor(TEXT_MUTED);
+        guideText.setTextSize(12);
+        guideText.setLineSpacing(dp(2), 1.2f);
+        guideText.setPadding(0, dp(6), 0, dp(8));
+        guideText.setText(
+                "Ye app ek local AI backend server hai. Kisi bhi OpenAI-compatible agent app "
+                + "(Termux, Cursor, Cline, Continue, Python/JS script) mein ye settings daalo:\n"
+                + "• Base URL: http://127.0.0.1:8000/v1\n"
+                + "• API Key:  local-none\n"
+                + "• Model:    auto"
+        );
+        agentCard.addView(guideText);
+        Button copyCurlBtn = makeButton("Copy curl Command", Color.parseColor("#334155"), TEXT_PRIMARY);
+        copyCurlBtn.setOnClickListener(v -> {
+            String cmd = "curl http://127.0.0.1:8000/v1/chat/completions -H \"Content-Type: application/json\" "
+                    + "-H \"Authorization: Bearer local-none\" -d '{\"model\":\"auto\",\"messages\":[{\"role\":\"user\",\"content\":\"What is HTTP 503?\"}]}'";
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("curl", cmd));
+                Toast.makeText(this, "Copied curl command", Toast.LENGTH_SHORT).show();
+            }
+        });
+        agentCard.addView(copyCurlBtn);
+        root.addView(agentCard, cardParams());
 
         // Event Log Card
         LinearLayout logCard = makeCard();
@@ -231,10 +312,14 @@ public class MainActivity extends Activity {
 
     private void runTestQuery() {
         String q = promptInput.getText().toString().trim();
-        if (q.isEmpty()) q = "Hello! Explain HTTP status 503 in one sentence.";
+        if (q.isEmpty()) q = "What is HTTP 503?";
         final String query = q;
+        promptInput.setText("");
+        appendChatBubble("You", query, Color.parseColor("#0EA5E9"), Color.parseColor("#0F172A"));
+        providerMeta.setText("Routing through Tier 1 HTTP → Tier 2 WebView...");
+        testOutput.setTypeface(Typeface.DEFAULT);
         testOutput.setTextColor(AMBER);
-        testOutput.setText("Sending request to http://127.0.0.1:8000/v1/chat/completions ...");
+        testOutput.setText("Thinking...");
 
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -264,13 +349,48 @@ public class MainActivity extends Activity {
                 while ((line = br.readLine()) != null) sb.append(line);
                 final String respStr = sb.toString();
                 final int finalCode = code;
+
+                String parsedText = respStr;
+                String modelLabel = "";
+                try {
+                    JSONObject obj = new JSONObject(respStr);
+                    if (finalCode == 200) {
+                        modelLabel = obj.optString("model", "auto");
+                        JSONArray choices = obj.optJSONArray("choices");
+                        if (choices != null && choices.length() > 0) {
+                            JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
+                            if (msg != null && !msg.isNull("content")) {
+                                parsedText = msg.optString("content", "").trim();
+                            }
+                        }
+                    } else if (obj.has("error")) {
+                        parsedText = obj.getJSONObject("error").optString("message", respStr);
+                    }
+                } catch (Exception ignored) {}
+
+                final String cleanText = parsedText.isEmpty() ? "(Empty response)" : parsedText;
+                final String finalModel = modelLabel.isEmpty() ? "assistant" : modelLabel;
+                final String meta = finalCode == 200
+                        ? "Answered via " + finalModel + " • HTTP 200"
+                        : "Error • HTTP " + finalCode;
+
                 handler.post(() -> {
-                    testOutput.setTextColor(finalCode == 200 ? GREEN : RED);
-                    testOutput.setText("HTTP " + finalCode + ":\n" + respStr);
+                    lastRawJson = respStr;
+                    lastCleanAnswer = cleanText;
+                    providerMeta.setTextColor(finalCode == 200 ? ACCENT : RED);
+                    providerMeta.setText(meta);
+                    testOutput.setTypeface(showRawJson ? Typeface.MONOSPACE : Typeface.DEFAULT);
+                    testOutput.setTextColor(finalCode == 200 ? TEXT_PRIMARY : RED);
+                    testOutput.setText(showRawJson ? lastRawJson : lastCleanAnswer);
+                    if (finalCode == 200) {
+                        appendChatBubble(finalModel, cleanText, Color.parseColor("#0F172A"), TEXT_PRIMARY);
+                    }
                     refreshUi();
                 });
             } catch (Exception e) {
                 handler.post(() -> {
+                    providerMeta.setTextColor(RED);
+                    providerMeta.setText("Connection Error");
                     testOutput.setTextColor(RED);
                     testOutput.setText("Error: " + e.getMessage());
                 });
@@ -278,6 +398,40 @@ public class MainActivity extends Activity {
                 if (conn != null) conn.disconnect();
             }
         }).start();
+    }
+
+    private void appendChatBubble(String sender, String message, int bgColor, int fgColor) {
+        LinearLayout bubble = new LinearLayout(this);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        bubble.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(bgColor);
+        bg.setCornerRadius(dp(10));
+        bubble.setBackground(bg);
+
+        TextView head = new TextView(this);
+        head.setText(sender);
+        head.setTextColor(fgColor);
+        head.setTextSize(10);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setAlpha(0.75f);
+        bubble.addView(head);
+
+        TextView body = new TextView(this);
+        body.setText(message);
+        body.setTextColor(fgColor);
+        body.setTextSize(13);
+        body.setTextIsSelectable(true);
+        body.setLineSpacing(dp(2), 1.15f);
+        bubble.addView(body);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        chatContainer.addView(bubble, lp);
+        while (chatContainer.getChildCount() > 12) {
+            chatContainer.removeViewAt(0);
+        }
     }
 
     private void refreshUi() {
