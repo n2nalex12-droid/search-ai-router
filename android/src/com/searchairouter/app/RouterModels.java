@@ -37,6 +37,10 @@ public final class RouterModels {
         public RateLimitError(String providerName, String reason) {
             super(providerName, reason);
         }
+
+        public RateLimitError(String providerName, String reason, Integer cooldownOverride) {
+            super(providerName, reason, cooldownOverride);
+        }
     }
 
     public static class ProviderTimeoutError extends ProviderError {

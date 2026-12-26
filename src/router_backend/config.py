@@ -78,7 +78,7 @@ class ProviderConfig(BaseModel):
     """Configuration for a single Search-AI provider adapter."""
 
     name: str
-    type: Literal["duckduckgo", "brave", "bing_copilot", "google_ai"]
+    type: Literal["duckduckgo", "brave", "bing_copilot", "google_ai", "pollinations_ai", "llm7_ai"]
     tier: Literal[1, 2]
     enabled: bool = True
     timeout_seconds: float = Field(default=20.0, gt=0.0)

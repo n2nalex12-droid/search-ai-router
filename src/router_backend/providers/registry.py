@@ -11,6 +11,7 @@ from router_backend.providers.browser.bing_copilot import BingCopilotProvider
 from router_backend.providers.browser.google_ai import GoogleAIProvider
 from router_backend.providers.http.brave import BraveProvider
 from router_backend.providers.http.duckduckgo import DuckDuckGoProvider
+from router_backend.providers.http.pollinations import OpenAIWebAIProvider
 
 
 def build_provider(
@@ -20,6 +21,8 @@ def build_provider(
     app_config: AppConfig,
 ) -> BaseProvider:
     """Instantiate a single provider adapter based on its configured type."""
+    if provider_config.type in ("pollinations_ai", "llm7_ai"):
+        return OpenAIWebAIProvider(provider_config, client=http_client)
     if provider_config.type == "duckduckgo":
         return DuckDuckGoProvider(provider_config, client=http_client)
     if provider_config.type == "brave":

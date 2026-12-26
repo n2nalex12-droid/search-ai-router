@@ -117,6 +117,10 @@ public final class LocalOpenAIServer {
                 handleChatCompletions(out, bodySb.toString());
                 return;
             }
+            if ("POST".equals(method) && "/v1/facts".equals(path)) {
+                handleFacts(out, bodySb.toString());
+                return;
+            }
             sendJson(out, 404, "Not Found",
                     "{\"error\":{\"message\":\"Route not found\",\"type\":\"invalid_request_error\"}}", null);
         } catch (Exception ignored) {}
@@ -131,6 +135,30 @@ public final class LocalOpenAIServer {
             data.put(new JSONObject().put("id", "search-ai/" + name).put("object", "model").put("created", created).put("owned_by", name));
         }
         return new JSONObject().put("object", "list").put("data", data);
+    }
+
+    private void handleFacts(OutputStream out, String rawBody) throws Exception {
+        String query = "";
+        try {
+            JSONObject req = new JSONObject(rawBody);
+            query = req.optString("query", req.optString("q", "")).trim();
+        } catch (Exception ignored) {}
+        if (query.isEmpty()) {
+            sendJson(out, 400, "Bad Request",
+                    "{\"error\":{\"message\":\"Missing 'query' field\",\"type\":\"invalid_request_error\"}}", null);
+            return;
+        }
+        java.util.List<HttpSearchProviders.FactLookupService.FactResult> facts =
+                HttpSearchProviders.FactLookupService.lookup(query);
+        JSONArray arr = new JSONArray();
+        for (HttpSearchProviders.FactLookupService.FactResult f : facts) {
+            arr.put(new JSONObject()
+                    .put("source", f.source)
+                    .put("title", f.title)
+                    .put("text", f.text));
+        }
+        JSONObject resp = new JSONObject().put("query", query).put("facts", arr);
+        sendJson(out, 200, "OK", resp.toString(), null);
     }
 
     private void handleChatCompletions(OutputStream out, String rawBody) throws Exception {

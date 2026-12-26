@@ -47,12 +47,10 @@ public class RouterForegroundService extends Service {
         WebViewFallbackPool webPool = new WebViewFallbackPool(this);
         List<ProviderAdapter> adapters = new ArrayList<>();
         for (RouterModels.ProviderConfig p : cfg.providers) {
-            if ("duckduckgo_lite".equals(p.type)) {
-                adapters.add(new HttpSearchProviders.DuckDuckGoLiteProvider(p));
-            } else if ("wikipedia".equals(p.type)) {
-                adapters.add(new HttpSearchProviders.WikipediaProvider(p));
-            } else if ("duckduckgo_ia".equals(p.type)) {
-                adapters.add(new HttpSearchProviders.DuckDuckGoInstantProvider(p));
+            if ("pollinations_ai".equals(p.type)) {
+                adapters.add(new HttpSearchProviders.PollinationsAIProvider(p));
+            } else if ("llm7_ai".equals(p.type)) {
+                adapters.add(new HttpSearchProviders.Llm7AIProvider(p));
             } else {
                 adapters.add(new WebViewFallbackPool.WebViewProvider(p, webPool));
             }

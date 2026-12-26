@@ -169,9 +169,14 @@ public final class SearchAIRouterEngine {
                 recordEvent("provider_success provider=" + name + " latency_ms=" + res.latencyMs);
                 return res;
             } catch (RouterModels.ProviderError e) {
-                int cooldownSec = e instanceof RouterModels.CaptchaDetectedError
-                        ? Math.max(config.captchaCooldownSeconds, adapter.config.cooldownSeconds)
-                        : adapter.config.cooldownSeconds;
+                int cooldownSec;
+                if (e.cooldownOverride != null && e.cooldownOverride > 0) {
+                    cooldownSec = e.cooldownOverride;
+                } else if (e instanceof RouterModels.CaptchaDetectedError) {
+                    cooldownSec = Math.max(config.captchaCooldownSeconds, adapter.config.cooldownSeconds);
+                } else {
+                    cooldownSec = adapter.config.cooldownSeconds;
+                }
                 synchronized (this) {
                     RouterModels.ProviderState st = states.get(name);
                     st.status = "COOLDOWN";

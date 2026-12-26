@@ -62,28 +62,28 @@ public final class RouterConfig {
         );
 
         cfg.providers.add(new RouterModels.ProviderConfig(
-                "duckduckgo_lite", "duckduckgo_lite", 1, 15, 60,
-                "https://lite.duckduckgo.com/lite/",
+                "pollinations_ai", "pollinations_ai", 1, 50, 45,
+                "https://text.pollinations.ai/openai",
                 null,
-                null,
+                "openai-fast",
                 "", "", "",
                 commonIndicators
         ));
 
         cfg.providers.add(new RouterModels.ProviderConfig(
-                "wikipedia", "wikipedia", 1, 15, 30,
-                "https://en.wikipedia.org/w/api.php",
+                "llm7_gpt_oss", "llm7_ai", 1, 45, 60,
+                "https://api.llm7.io/v1/chat/completions",
                 null,
-                null,
+                "gpt-oss:20b",
                 "", "", "",
                 commonIndicators
         ));
 
         cfg.providers.add(new RouterModels.ProviderConfig(
-                "duckduckgo_ia", "duckduckgo_ia", 1, 12, 30,
-                "https://api.duckduckgo.com/",
+                "llm7_mistral", "llm7_ai", 1, 45, 60,
+                "https://api.llm7.io/v1/chat/completions",
                 null,
-                null,
+                "mistral-Nemo-Instruct-2407",
                 "", "", "",
                 commonIndicators
         ));
