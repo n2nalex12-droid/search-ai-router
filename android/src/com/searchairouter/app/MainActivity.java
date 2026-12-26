@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -53,6 +54,14 @@ public class MainActivity extends Activity {
     private Button toggleBtn;
     private Button rawToggleBtn;
     private LinearLayout chatContainer;
+    private final AutonomousAgent agent = new AutonomousAgent();
+    private EditText agentGoalInput;
+    private TextView agentStatusText;
+    private TextView agentOutputText;
+    private Button agentRunBtn;
+    private Button[] stepBtns;
+    private int selectedSteps = 4;
+    private String lastAgentReport = "";
     private String lastRawJson = "";
     private String lastCleanAnswer = "";
     private boolean showRawJson = false;
@@ -104,20 +113,36 @@ public class MainActivity extends Activity {
             return insets;
         });
 
-        // Header
+        // Header with custom logo
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+        headerRow.setPadding(0, 0, 0, dp(16));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_launcher);
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        logoLp.rightMargin = dp(12);
+        headerRow.addView(logo, logoLp);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("Search-AI Router");
         title.setTextColor(TEXT_PRIMARY);
-        title.setTextSize(24);
+        title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
+        titleCol.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Local OpenAI-Compatible Backend • Zero Paid LLM Keys");
+        subtitle.setText("Autonomous Agent + OpenAI Backend • Zero Paid Keys");
         subtitle.setTextColor(TEXT_MUTED);
-        subtitle.setTextSize(13);
-        subtitle.setPadding(0, dp(4), 0, dp(16));
-        root.addView(subtitle);
+        subtitle.setTextSize(12);
+        titleCol.addView(subtitle);
+
+        headerRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        root.addView(headerRow);
 
         // Server Status Card
         LinearLayout statusCard = makeCard();
@@ -188,6 +213,104 @@ public class MainActivity extends Activity {
         healthText.setPadding(0, dp(8), 0, 0);
         healthCard.addView(healthText);
         root.addView(healthCard, cardParams());
+
+        // Autonomous Multi-Step Agent Card
+        LinearLayout agentModeCard = makeCard();
+        agentModeCard.addView(makeSectionTitle("⚡ Autonomous Agent Mode (Auto-Loop)"));
+
+        TextView agentDesc = new TextView(this);
+        agentDesc.setTextColor(TEXT_MUTED);
+        agentDesc.setTextSize(12);
+        agentDesc.setPadding(0, dp(4), 0, dp(8));
+        agentDesc.setText("Ek goal do — ye khud step-by-step agla prompt banayega, router se answer lega, aur final summary tayyar karega.");
+        agentModeCard.addView(agentDesc);
+
+        agentGoalInput = new EditText(this);
+        agentGoalInput.setHint("Goal (e.g. How Kubernetes architecture works)");
+        agentGoalInput.setTextColor(TEXT_PRIMARY);
+        agentGoalInput.setHintTextColor(TEXT_MUTED);
+        agentGoalInput.setBackgroundColor(Color.parseColor("#0F172A"));
+        agentGoalInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        agentModeCard.addView(agentGoalInput);
+
+        LinearLayout stepsRow = new LinearLayout(this);
+        stepsRow.setOrientation(LinearLayout.HORIZONTAL);
+        stepsRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        srLp.topMargin = dp(8);
+
+        TextView stepsLbl = new TextView(this);
+        stepsLbl.setText("Steps: ");
+        stepsLbl.setTextColor(TEXT_MUTED);
+        stepsLbl.setTextSize(12);
+        stepsRow.addView(stepsLbl);
+
+        int[] choices = {2, 4, 6, 8};
+        stepBtns = new Button[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+            final int val = choices[i];
+            Button sb = makeButton(String.valueOf(val),
+                    val == selectedSteps ? ACCENT : Color.parseColor("#334155"),
+                    val == selectedSteps ? Color.parseColor("#0F172A") : TEXT_PRIMARY);
+            sb.setTextSize(11);
+            sb.setPadding(dp(10), dp(4), dp(10), dp(4));
+            LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sblp.rightMargin = dp(6);
+            sb.setOnClickListener(v -> {
+                selectedSteps = val;
+                updateStepButtons(choices);
+            });
+            stepBtns[i] = sb;
+            stepsRow.addView(sb, sblp);
+        }
+        agentModeCard.addView(stepsRow, srLp);
+
+        LinearLayout agentBtnRow = new LinearLayout(this);
+        agentBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams abrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        abrLp.topMargin = dp(8);
+
+        agentRunBtn = makeButton("Start Autonomous Agent", GREEN, Color.parseColor("#0F172A"));
+        agentRunBtn.setOnClickListener(v -> toggleAutonomousAgent());
+        agentBtnRow.addView(agentRunBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        Button copyReportBtn = makeButton("Copy", Color.parseColor("#334155"), TEXT_PRIMARY);
+        LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        crLp.leftMargin = dp(6);
+        copyReportBtn.setOnClickListener(v -> {
+            if (lastAgentReport.isEmpty()) {
+                Toast.makeText(this, "No report yet", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Agent Report", lastAgentReport));
+                Toast.makeText(this, "Copied final report", Toast.LENGTH_SHORT).show();
+            }
+        });
+        agentBtnRow.addView(copyReportBtn, crLp);
+        agentModeCard.addView(agentBtnRow, abrLp);
+
+        agentStatusText = new TextView(this);
+        agentStatusText.setTextColor(ACCENT);
+        agentStatusText.setTextSize(12);
+        agentStatusText.setTypeface(Typeface.DEFAULT_BOLD);
+        agentStatusText.setPadding(0, dp(8), 0, dp(4));
+        agentStatusText.setText("Idle — Ready to run autonomously.");
+        agentModeCard.addView(agentStatusText);
+
+        agentOutputText = new TextView(this);
+        agentOutputText.setTextColor(TEXT_PRIMARY);
+        agentOutputText.setTextSize(12);
+        agentOutputText.setLineSpacing(dp(2), 1.18f);
+        agentOutputText.setTextIsSelectable(true);
+        agentOutputText.setText("Step-by-step autonomous prompts, provider answers, and final synthesis will appear here.");
+        agentModeCard.addView(agentOutputText);
+        root.addView(agentModeCard, cardParams());
 
         // Chat Assistant Card (Clean Readable Output)
         LinearLayout testCard = makeCard();
@@ -308,6 +431,94 @@ public class MainActivity extends Activity {
 
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void updateStepButtons(int[] choices) {
+        for (int i = 0; i < choices.length; i++) {
+            boolean active = choices[i] == selectedSteps;
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(active ? ACCENT : Color.parseColor("#334155"));
+            bg.setCornerRadius(dp(8));
+            stepBtns[i].setBackground(bg);
+            stepBtns[i].setTextColor(active ? Color.parseColor("#0F172A") : TEXT_PRIMARY);
+        }
+    }
+
+    private void toggleAutonomousAgent() {
+        if (agent.isRunning()) {
+            agent.stop();
+            agentRunBtn.setText("Start Autonomous Agent");
+            setButtonBg(agentRunBtn, GREEN);
+            agentStatusText.setTextColor(AMBER);
+            agentStatusText.setText("Stopping agent...");
+            return;
+        }
+
+        String goal = agentGoalInput.getText().toString().trim();
+        if (goal.isEmpty()) {
+            goal = "How HTTP/2 multiplexing works";
+            agentGoalInput.setText(goal);
+        }
+
+        final StringBuilder feed = new StringBuilder();
+        lastAgentReport = "";
+        agentRunBtn.setText("Stop Agent");
+        setButtonBg(agentRunBtn, RED);
+        agentStatusText.setTextColor(AMBER);
+        agentStatusText.setText("Starting autonomous loop (" + selectedSteps + " steps)...");
+        agentOutputText.setText("");
+
+        agent.start(goal, selectedSteps, new AutonomousAgent.Listener() {
+            @Override
+            public void onStepUpdate(int step, int maxSteps, String phase, String promptUsed, String provider, String answer) {
+                handler.post(() -> {
+                    agentStatusText.setTextColor("ERROR".equals(phase) ? RED : AMBER);
+                    agentStatusText.setText("Step " + step + "/" + maxSteps + " • " + phase + " • Prompt: " + promptUsed);
+                    if ("DONE".equals(phase) || "ERROR".equals(phase)) {
+                        String snippet = answer.replace('\n', ' ').trim();
+                        if (snippet.length() > 260) snippet = snippet.substring(0, 260) + "...";
+                        feed.append("▸ Step ").append(step).append("/").append(maxSteps)
+                                .append(" [").append(provider).append("]\n")
+                                .append("  Auto-Prompt: ").append(promptUsed).append("\n")
+                                .append("  Result: ").append(snippet).append("\n\n");
+                        agentOutputText.setText(feed.toString().trim());
+                        refreshUi();
+                    }
+                });
+            }
+
+            @Override
+            public void onComplete(String finalReport, int totalSteps) {
+                handler.post(() -> {
+                    lastAgentReport = finalReport;
+                    agentRunBtn.setText("Start Autonomous Agent");
+                    setButtonBg(agentRunBtn, GREEN);
+                    agentStatusText.setTextColor(GREEN);
+                    agentStatusText.setText("Completed " + totalSteps + " autonomous step(s).");
+                    agentOutputText.setText(finalReport + "\n\n---\n" + feed.toString().trim());
+                    refreshUi();
+                });
+            }
+
+            @Override
+            public void onError(String message) {
+                handler.post(() -> {
+                    agentRunBtn.setText("Start Autonomous Agent");
+                    setButtonBg(agentRunBtn, GREEN);
+                    agentStatusText.setTextColor(RED);
+                    agentStatusText.setText("Agent error");
+                    agentOutputText.setText(message);
+                    refreshUi();
+                });
+            }
+        });
+    }
+
+    private void setButtonBg(Button b, int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(8));
+        b.setBackground(bg);
     }
 
     private void runTestQuery() {
