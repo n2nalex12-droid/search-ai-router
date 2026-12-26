@@ -77,6 +77,12 @@ public final class SearchAIRouterEngine {
         if (l != null) l.onLogUpdated();
     }
 
+    private static String shortReason(String s) {
+        if (s == null) return "unknown";
+        String clean = s.replace('\n', ' ').replace('\r', ' ').trim();
+        return clean.length() > 100 ? clean.substring(0, 100) + "..." : clean;
+    }
+
     private void refreshCooldownsLocked(long nowMs) {
         for (RouterModels.ProviderState st : states.values()) {
             if ("COOLDOWN".equals(st.status) && nowMs >= st.cooldownUntilMs) {

@@ -62,17 +62,26 @@ public final class RouterConfig {
         );
 
         cfg.providers.add(new RouterModels.ProviderConfig(
-                "duckduckgo", "duckduckgo", 1, 20, cfg.defaultCooldownSeconds,
-                "https://duckduckgo.com/duckchat/v1/chat",
-                "https://duckduckgo.com/duckchat/v1/status",
-                "gpt-4o-mini",
+                "duckduckgo_lite", "duckduckgo_lite", 1, 15, 60,
+                "https://lite.duckduckgo.com/lite/",
+                null,
+                null,
                 "", "", "",
                 commonIndicators
         ));
 
         cfg.providers.add(new RouterModels.ProviderConfig(
-                "brave", "brave", 1, 20, cfg.defaultCooldownSeconds,
-                "https://search.brave.com/ask",
+                "wikipedia", "wikipedia", 1, 15, 30,
+                "https://en.wikipedia.org/w/api.php",
+                null,
+                null,
+                "", "", "",
+                commonIndicators
+        ));
+
+        cfg.providers.add(new RouterModels.ProviderConfig(
+                "duckduckgo_ia", "duckduckgo_ia", 1, 12, 30,
+                "https://api.duckduckgo.com/",
                 null,
                 null,
                 "", "", "",

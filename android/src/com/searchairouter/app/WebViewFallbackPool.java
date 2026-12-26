@@ -70,6 +70,7 @@ public final class WebViewFallbackPool {
                 WebSettings ws = wv.getSettings();
                 ws.setJavaScriptEnabled(true);
                 ws.setDomStorageEnabled(true);
+                ws.setUserAgentString("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36");
                 ws.setBlockNetworkImage(true);
                 ws.setLoadsImagesAutomatically(false);
                 wv.setWebViewClient(new WebViewClient() {
@@ -94,7 +95,15 @@ public final class WebViewFallbackPool {
                     }
                 });
                 webViewRef.set(wv);
-                wv.loadUrl(cfg.endpointUrl);
+                String targetUrl = cfg.endpointUrl;
+                String cleanQ = HttpSearchProviders.extractCleanQuery(prompt);
+                if (targetUrl.contains("google.com/search")) {
+                    try {
+                        targetUrl = targetUrl + (targetUrl.contains("?") ? "&" : "?")
+                                + "q=" + java.net.URLEncoder.encode(cleanQ, "UTF-8");
+                    } catch (Exception ignored) {}
+                }
+                wv.loadUrl(targetUrl);
             });
 
             if (!loadLatch.await(Math.min(20, cfg.timeoutSeconds), TimeUnit.SECONDS)) {
@@ -108,24 +117,32 @@ public final class WebViewFallbackPool {
                 }
             }
 
-            // Inject prompt into configured selector and submit
-            String quotedPrompt = JSONObject.quote(prompt);
-            String quotedInput = JSONObject.quote(cfg.inputSelector);
-            String quotedSubmit = JSONObject.quote(cfg.submitSelector);
-            String injectJs = "(function(){"
-                    + "var el=document.querySelector(" + quotedInput + ");"
-                    + "if(!el) return 'NO_INPUT';"
-                    + "el.focus();"
-                    + "if('value' in el){ el.value=" + quotedPrompt + "; el.dispatchEvent(new Event('input',{bubbles:true})); }"
-                    + "else { el.innerText=" + quotedPrompt + "; }"
-                    + "var btn=document.querySelector(" + quotedSubmit + ");"
-                    + "if(btn){ btn.click(); } else { el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); }"
-                    + "return 'SUBMITTED';"
-                    + "})()";
+            if (!cfg.endpointUrl.contains("google.com/search")) {
+                // Inject prompt into configured selector with up to 8s SPA hydration wait
+                String cleanQ = HttpSearchProviders.extractCleanQuery(prompt);
+                String quotedPrompt = JSONObject.quote(cleanQ);
+                String quotedInput = JSONObject.quote(cfg.inputSelector);
+                String quotedSubmit = JSONObject.quote(cfg.submitSelector);
+                String injectJs = "(function(){"
+                        + "var el=document.querySelector(" + quotedInput + ");"
+                        + "if(!el) return 'NO_INPUT';"
+                        + "el.focus();"
+                        + "if('value' in el){ el.value=" + quotedPrompt + "; el.dispatchEvent(new Event('input',{bubbles:true})); }"
+                        + "else { el.innerText=" + quotedPrompt + "; }"
+                        + "var btn=document.querySelector(" + quotedSubmit + ");"
+                        + "if(btn){ btn.click(); } else { el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); }"
+                        + "return 'SUBMITTED';"
+                        + "})()";
 
-            String injectRes = evalJs(webViewRef.get(), injectJs);
-            if (injectRes.contains("NO_INPUT")) {
-                throw new RouterModels.ProviderUnavailableError(cfg.name, "Input selector not found on page");
+                String injectRes = "NO_INPUT";
+                for (int tries = 0; tries < 16; tries++) {
+                    injectRes = evalJs(webViewRef.get(), injectJs);
+                    if (injectRes.contains("SUBMITTED")) break;
+                    Thread.sleep(500);
+                }
+                if (!injectRes.contains("SUBMITTED")) {
+                    throw new RouterModels.ProviderUnavailableError(cfg.name, "Input selector not found after 8s wait");
+                }
             }
 
             // Poll response container until text stabilizes

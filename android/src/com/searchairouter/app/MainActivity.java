@@ -81,10 +81,22 @@ public class MainActivity extends Activity {
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG_DARK);
+        scroll.setFitsSystemWindows(true);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(20), dp(16), dp(28));
+        int statusBarPx = getStatusBarHeight();
+        root.setPadding(dp(16), statusBarPx + dp(18), dp(16), dp(32));
+        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? insets.getInsets(android.view.WindowInsets.Type.systemBars()).top
+                    : insets.getSystemWindowInsetTop();
+            int bottom = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? insets.getInsets(android.view.WindowInsets.Type.systemBars()).bottom
+                    : insets.getSystemWindowInsetBottom();
+            root.setPadding(dp(16), Math.max(statusBarPx, top) + dp(16), dp(16), Math.max(dp(24), bottom + dp(16)));
+            return insets;
+        });
 
         // Header
         TextView title = new TextView(this);
@@ -292,6 +304,12 @@ public class MainActivity extends Activity {
                     sb.append("] req=").append(p.optInt("total_requests"))
                             .append(" fail=").append(p.optInt("total_failures"))
                             .append("\n");
+                    if (!p.isNull("last_error")) {
+                        String err = p.optString("last_error", "");
+                        if (!err.isEmpty()) {
+                            sb.append("   └ ").append(err.length() > 90 ? err.substring(0, 90) + "..." : err).append("\n");
+                        }
+                    }
                 }
             }
             healthText.setText(sb.length() == 0 ? "No providers configured." : sb.toString().trim());
@@ -360,5 +378,13 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private int getStatusBarHeight() {
+        int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (resId > 0) {
+            return getResources().getDimensionPixelSize(resId);
+        }
+        return dp(28);
     }
 }

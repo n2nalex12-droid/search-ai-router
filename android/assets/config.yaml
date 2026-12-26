@@ -14,23 +14,29 @@ router:
   captcha_cooldown_seconds: 600
 
 providers:
-  - name: "duckduckgo"
-    type: "duckduckgo"
+  - name: "duckduckgo_lite"
+    type: "duckduckgo_lite"
     tier: 1
     enabled: true
-    timeout_seconds: 20
-    cooldown_seconds: 300
-    endpoint_url: "https://duckduckgo.com/duckchat/v1/chat"
-    status_url: "https://duckduckgo.com/duckchat/v1/status"
-    model_hint: "gpt-4o-mini"
+    timeout_seconds: 15
+    cooldown_seconds: 60
+    endpoint_url: "https://lite.duckduckgo.com/lite/"
 
-  - name: "brave"
-    type: "brave"
+  - name: "wikipedia"
+    type: "wikipedia"
     tier: 1
     enabled: true
-    timeout_seconds: 20
-    cooldown_seconds: 300
-    endpoint_url: "https://search.brave.com/ask"
+    timeout_seconds: 15
+    cooldown_seconds: 30
+    endpoint_url: "https://en.wikipedia.org/w/api.php"
+
+  - name: "duckduckgo_ia"
+    type: "duckduckgo_ia"
+    tier: 1
+    enabled: true
+    timeout_seconds: 12
+    cooldown_seconds: 30
+    endpoint_url: "https://api.duckduckgo.com/"
 
   - name: "bing_copilot"
     type: "bing_copilot"
